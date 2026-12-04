@@ -31,7 +31,7 @@ reported and skipped rather than stopping the install.
 
 ```sh
 ./update.sh --dry-run   # preview
-./update.sh             # pull this repo, install Brewfile entries missing here
+./update.sh             # pull this repo and its submodules, install Brewfile entries missing here
 ```
 
 It syncs this machine with the setup used elsewhere: configs are symlinks into

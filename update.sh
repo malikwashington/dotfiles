@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # update.sh — sync this machine with the setup used elsewhere: pull this repo
-# (linked configs are live at once) and install whatever the Brewfile lists
-# that isn't here yet. It doesn't upgrade anything, and it doesn't run
-# install.sh; run that yourself on a fresh Mac or for new links.
+# (linked configs are live at once) and its submodules, and install whatever
+# the Brewfile lists that isn't here yet. It doesn't upgrade anything, and it
+# doesn't run install.sh; run that yourself on a fresh Mac or for new links.
 #
 # What it will NEVER do, on any machine:
 #   - use sudo, or change system settings, launch agents or login items
@@ -74,6 +74,13 @@ say dotfiles
 pull "$DOTFILES"
 # configs are symlinks into this repo, so a pull is live at once
 ((MOVED)) && echo "    pulled; linked configs are live now"
+# submodules (vim plugins under vim/pack): fetch any that are missing and move
+# each to the commit this repo records. Runs every time, not only after a pull,
+# so a machine that pulled before a submodule existed still gets it.
+if [[ -f "$DOTFILES/.gitmodules" ]]; then
+  run git -C "$DOTFILES" submodule update --init --recursive --quiet \
+    || { warn "couldn't update submodules; skipped"; FAILED+=("submodules"); }
+fi
 
 # --- homebrew: install what the Brewfile lists but isn't here ----------------
 # Only what's missing. Nothing already installed is upgraded, and install.sh
