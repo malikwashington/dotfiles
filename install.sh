@@ -2,8 +2,7 @@
 # install.sh — link these dotfiles into ~. Safe to re-run.
 # Existing links are repointed; real files/dirs in the way are moved to <name>.bak-<timestamp>.
 # Usage: ./install.sh [--dry-run]
-# update.sh runs it on every update, so each step only acts on what's missing
-# or stale.
+# Each step only acts on what's missing or stale, so re-running is cheap.
 set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -410,6 +409,12 @@ fi
 # carry over file-browser history before ~/.vim is moved aside
 if [[ -d "$HOME/.vim" && ! -L "$HOME/.vim" && -f "$HOME/.vim/.netrwhist" && ! -e "$DOTFILES/vim/.netrwhist" ]]; then
   run cp "$HOME/.vim/.netrwhist" "$DOTFILES/vim/.netrwhist"
+fi
+# plugins under vim/pack are git submodules: a plain clone leaves them empty
+if [[ -f "$DOTFILES/.gitmodules" ]]; then
+  echo "    fetching submodules"
+  GIT_TERMINAL_PROMPT=0 run git -C "$DOTFILES" submodule update --init --recursive --quiet \
+    || warn "couldn't fetch submodules; run ./update.sh to retry"
 fi
 link vim "$HOME/.vim"
 if command -v vim >/dev/null; then
