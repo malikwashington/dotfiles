@@ -2,7 +2,7 @@
 
 -- full-border: draw borders around all three panes
 require("full-border"):setup {
-	type = ui.Border.ROUNDED,
+	set = "rounded",
 }
 
 -- git: show each file's git status in the file list (fetchers are in yazi.toml)

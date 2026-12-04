@@ -8,3 +8,12 @@ group = "git"
 url   = "*/"
 run   = "git"
 group = "git"
+
+[mgr]
+# parent : current : preview. Default is 1:4:3; the file list rarely needs
+# half the screen, and markdown/code previews need the room.
+ratio = [1, 2, 5]
+
+[preview]
+# Soft-wrap long lines (prose in .md files) instead of cutting them off.
+wrap = "yes"
