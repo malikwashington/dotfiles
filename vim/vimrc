@@ -1,5 +1,3 @@
-syntax on
-filetype plugin indent on
 set number
 set relativenumber
 set tabstop=4
@@ -9,6 +7,7 @@ set autoindent
 set hlsearch
 
 syntax on
+filetype plugin indent on
 
 " set the number of colors to 256
 set t_Co=256
@@ -21,6 +20,22 @@ set nocompatible
 
 " incrementally search for strings
 set incsearch
+
+
+" Disable arrow keys in normal, visual, operator-pending, and insert modes
+for key in ['Up', 'Down', 'Left', 'Right', 'PageUp', 'PageDown', 'Home', 'End']
+	for mod in ['', 'S-', 'C-', 'A-']
+		execute 'noremap <' . mod . key . '> <Nop>'
+		execute 'inoremap <' . mod . key . '> <Nop>'
+	endfor
+endfor
+
+
+" cpp highlighing
+highlight Type ctermfg=210 guifg=#ff6b6b
+highlight Function ctermfg=221 guifg=#e5c07b
+highlight Keyword ctermfg=75 guifg=#61afef
+
 
 " fzf runtime path: Apple Silicon brew, Intel brew, or Linux package
 for s:fzf in ['/opt/homebrew/opt/fzf', '/usr/local/opt/fzf', '/usr/share/doc/fzf/examples']
