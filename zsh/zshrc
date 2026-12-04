@@ -117,6 +117,7 @@ alias nrd='npm run dev'
 alias gc='git commit -am'
 alias gp='git push --set-upstream origin'
 alias gs='git switch'
+alias gaa='git add .'
 command -v lazygit >/dev/null && alias lg='lazygit'
 
 # ---------- work ----------
