@@ -97,7 +97,19 @@ command -v bat >/dev/null && alias cat='bat'
 alias code='code --new-window'
 
 # ---------- aliases: tools ----------
-command -v herdr >/dev/null && alias h='herdr'      # agent multiplexer
+# h: herdr (agent multiplexer). `h` attaches to the default session, `h <name>`
+# to a named one; herdr's own subcommands and options pass straight through.
+if command -v herdr >/dev/null; then
+  unalias h 2>/dev/null
+  h() {
+    case "$1" in
+      ''|-*|status|update|channel|machine|server|api|completion|config|\
+      workspace|worktree|tab|notification|agent|pane|session|integration)
+        herdr "$@" ;;
+      *) herdr --session "$@" ;;
+    esac
+  }
+fi
 
 # ---------- aliases: python ----------
 alias py='python3'
