@@ -51,8 +51,6 @@ map <C-d> <C-d>zz
 nnoremap n nzz
 nnoremap N Nzz
 
-inoremap { {<CR><CR>}<up><TAB>
-
 call plug#begin()
 
   Plug 'tpope/vim-sensible'
