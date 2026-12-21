@@ -111,6 +111,28 @@ else
   warn "no brew on PATH; nothing installed"
 fi
 
+# --- yazi plugins ------------------------------------------------------------
+# package.toml (linked, so a pull is live) pins the plugins and the flavor, but
+# they aren't in the repo: without this, a new plugin or pin is just config
+# pointing at nothing (relative-motions: 4j would do nothing). Installs what's
+# missing at the pinned revisions; public repos, so no sign-in.
+if command -v ya >/dev/null && [[ -f "$HOME/.config/yazi/package.toml" ]]; then
+  say "yazi plugins"
+  if run ya pkg install >/dev/null; then
+    ((DRY)) || echo "    plugins match package.toml"
+  else
+    warn "ya pkg install failed (run it by hand to see why)"; FAILED+=("yazi plugins")
+  fi
+  # relative-motions is a patched copy in this repo that install.sh links in;
+  # anything else there is upstream's, where counts like 4j do nothing
+  if [[ ! -L "$HOME/.config/yazi/plugins/relative-motions.yazi" ]]; then
+    warn "relative-motions isn't the repo's patched copy; run ./install.sh to link it"
+    FAILED+=("yazi relative-motions")
+  fi
+elif command -v ya >/dev/null; then
+  warn "~/.config/yazi/package.toml isn't linked; run ./install.sh"
+fi
+
 # --- summary ----------------------------------------------------------------
 say done
 if ((${#FAILED[@]})); then

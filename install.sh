@@ -526,6 +526,10 @@ link yazi/package.toml "$HOME/.config/yazi/package.toml"
 link yazi/init.lua     "$HOME/.config/yazi/init.lua"
 link yazi/yazi.toml    "$HOME/.config/yazi/yazi.toml"
 link yazi/keymap.toml  "$HOME/.config/yazi/keymap.toml"
+# relative-motions is kept in the repo, not in package.toml: upstream (a603d9e,
+# still the latest) calls ya.mgr_emit, which current yazi removed, so counts
+# like 4j did nothing. Our copy only renames those calls to ya.emit.
+link yazi/plugins/relative-motions.yazi "$HOME/.config/yazi/plugins/relative-motions.yazi"
 if command -v ya >/dev/null; then
   echo "    ya pkg install"
   run ya pkg install >/dev/null || fail "ya pkg install failed"
