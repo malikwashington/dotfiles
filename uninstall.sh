@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Started as `sh script.sh`? That's bash in POSIX mode, which rejects <() and >().
+case "${BASH_VERSION:-}:${SHELLOPTS:-}" in :*|*posix*) exec bash "$0" "$@" ;; esac
 # uninstall.sh — undo install.sh, using the change log it wrote.
 #
 # Default: put the configs back. Symlinks are removed, whatever was displaced is

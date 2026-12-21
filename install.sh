@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Started as `sh script.sh`? That's bash in POSIX mode, which rejects <() and >().
+case "${BASH_VERSION:-}:${SHELLOPTS:-}" in :*|*posix*) exec bash "$0" "$@" ;; esac
 # install.sh — link these dotfiles into ~. Safe to re-run.
 # Existing links are repointed; real files/dirs in the way are moved to <name>.bak-<timestamp>.
 # Usage: ./install.sh [--dry-run]

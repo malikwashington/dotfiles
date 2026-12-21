@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Started as `sh script.sh`? That's bash in POSIX mode, which rejects <() and >().
+case "${BASH_VERSION:-}:${SHELLOPTS:-}" in :*|*posix*) exec bash "$0" "$@" ;; esac
 # update.sh — sync this machine with the setup used elsewhere: pull this repo
 # (linked configs are live at once) and its submodules, and install whatever
 # the Brewfile lists that isn't here yet. It doesn't upgrade anything, and it
