@@ -1,0 +1,14 @@
+onboarding = false
+
+[theme]
+name = "gruvbox"
+auto_switch = false
+
+[keys]
+# Navigate mode (prefix+w): everything on the home row, no arrow keys.
+navigate_workspace_up = "k"
+navigate_workspace_down = "j"
+navigate_pane_left = "h"
+navigate_pane_right = "l"
+navigate_pane_up = "shift+k"
+navigate_pane_down = "shift+j"

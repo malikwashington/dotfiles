@@ -462,6 +462,12 @@ else
   warn "yazi not installed: brew install yazi, then re-run"
 fi
 
+# --- neru and herdr (config file only: both keep logs/state beside it) -------
+say neru
+link neru/config.toml "$HOME/.config/neru/config.toml"
+say herdr
+link herdr/config.toml "$HOME/.config/herdr/config.toml"
+
 # --- bettercmdtab (Cmd+Tab replacement; the cask is in the Brewfile) --------
 # Stays open until Return/Esc, h/j/k/l to move, a visible highlight. The
 # karabiner rule "BetterCmdTab: ..." relies on the stay-open settings: it maps

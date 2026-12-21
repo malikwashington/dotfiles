@@ -26,6 +26,11 @@ brew "jq"
 brew "glow"                         # render markdown in the terminal
 brew "yazi"                         # file manager; y() wrapper in zsh/zshrc
 brew "tmux"
+brew "atuin"                        # shell history database
+brew "btop"                         # resource monitor
+brew "entr"                         # rerun a command when files change
+brew "tealdeer"                     # tldr — short example-first man pages
+brew "mas"                          # Mac App Store CLI; installs the mas lines below
 
 # ---------- git ----------
 brew "git"
@@ -44,7 +49,7 @@ brew "rustup"
 brew "php"                          # required by Alfred's Calculate Anything workflow
 
 # ---------- agents / ai ----------
-brew "herdr"                        # agent multiplexer; aliased to `h`
+brew "herdr"                        # agent multiplexer; `h` attaches a session (config: herdr/)
 
 # ---------- my own go tools ----------
 # logq, notify and portkill live in github.com/malikwashington/cli-tools and are
@@ -60,13 +65,25 @@ brew "blueutil"                     # BlueScope: Bluetooth on/off/connect from t
 # php (above) is Calculate Anything; brew itself is the Homebrew workflow.
 # Dash (the Dash workflow) comes from Setapp; install.sh checks it's there.
 
+# ---------- taps ----------
+tap "y3owk1n/tap"                   # neru
+
 # ---------- apps ----------
+cask "karabiner-elements"           # key remaps (config: karabiner/); grant its permissions on first launch
+cask "alfred"                       # launcher (prefs: alfred/)
+cask "y3owk1n/tap/neru"             # keyboard-driven mouse: Cmd+Shift+Space hints, Cmd+Shift+G grid (config: neru/)
 cask "ghostty"                      # terminal (GPU-accelerated)
 cask "bettercmdtab@beta"            # Cmd+Tab replacement (beta channel): stays open after Cmd is released, hjkl to move
 cask "1password-cli"                # op — bin/sheet reads its creds from 1Password
 cask "copilot-cli"                  # aliased to `co`
 cask "antigravity-cli"              # agy — Google Antigravity agents in the terminal
+cask "codex"                        # OpenAI Codex CLI
 # cask "docker-desktop"            # off for now; re-enable when you want Docker back
+
+# ---------- mac app store (needs signing in to the App Store first) ----------
+mas "1Password for Safari", id: 1569813296
+mas "Vimari", id: 1480933944           # vim keys in Safari
+mas "Xcode", id: 497799835
 
 # ---------- fonts (nerd fonts: starship and yazi need the glyphs) ----------
 cask "font-fira-code-nerd-font"

@@ -104,6 +104,8 @@ ln -s ~/Documents/dotfiles/alfred/Alfred.alfredpreferences ~/Library/Application
 | `tmux/` | `~/.config/tmux/tmux.conf` |
 | `yazi/` | `~/.config/yazi/{theme,package,yazi,keymap}.toml`, `init.lua` (flavor + plugins git, full-border, smart-enter installed via `ya pkg install`) |
 | `karabiner/` | `~/.config/karabiner` (whole dir) |
+| `neru/` | `~/.config/neru/config.toml` |
+| `herdr/` | `~/.config/herdr/config.toml` |
 | `hidutil/` | not installed — reference only (see below) |
 | `alfred/` | `~/Library/Application Support/Alfred/Alfred.alfredpreferences` |
 
