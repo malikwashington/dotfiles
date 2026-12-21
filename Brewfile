@@ -60,7 +60,7 @@ brew "herdr"                        # agent multiplexer; `h` attaches a session 
 # These are what the workflows shell out to. Without them a workflow links
 # fine and then fails silently, so install.sh verifies them by name.
 brew "ffmpeg"                       # mp3book: ffprobe for chapter lengths, ffmpeg to build the .m4b
-brew "insect"                       # clc: the calculator it pipes the query into
+brew "numbat"                       # clc: the calculator it runs the query through (insect's successor)
 brew "blueutil"                     # BlueScope: Bluetooth on/off/connect from the command line
 # php (above) is Calculate Anything; brew itself is the Homebrew workflow.
 # Dash (the Dash workflow) comes from Setapp; install.sh checks it's there.

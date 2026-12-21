@@ -11,9 +11,10 @@
 # PATH=$($(echo $SHELL) -ic 'echo $PATH'):/usr/local/bin:$PATH
 
 query=$1
-PATH=$PATH:/usr/local/bin
-answer=$(echo "$1" | insect)
-# answer=$(which /usr/local/bin/insect)
+PATH=$PATH:/opt/homebrew/bin:/usr/local/bin
+# numbat replaced insect (disabled in Homebrew). head -1: its errors span
+# several lines, which would break the JSON below.
+answer=$(numbat -e "$1" 2>&1 | head -1)
 
 cat << EOB
 {"items": [

@@ -563,7 +563,7 @@ fi
 say "alfred dependencies"
 ALFRED_DEPS=(
   "mp3book|mp3book ffmpeg ffprobe"
-  "clc|insect"
+  "clc|numbat"
   "Calculate Anything|php"
   "Homebrew|brew"
   "desk|python3"

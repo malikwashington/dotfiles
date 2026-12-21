@@ -23,7 +23,7 @@
 	<key>createdby</key>
 	<string>Avi Aryan</string>
 	<key>description</key>
-	<string>High Precision Scientific Calculator using insect</string>
+	<string>High Precision Scientific Calculator using numbat</string>
 	<key>disabled</key>
 	<false/>
 	<key>name</key>
@@ -79,7 +79,8 @@
 # For an in-depth explanation, use the (?) help button to the bottom left.
 #
 query=$1
-ans=$(echo "$query" | insect)
+PATH=$PATH:/opt/homebrew/bin:/usr/local/bin
+ans=$(numbat -e "$query" 2&gt;&amp;1 | head -1)
 
 cat &lt;&lt; EOB
 {"items": [
