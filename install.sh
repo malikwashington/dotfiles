@@ -280,7 +280,12 @@ if command -v brew >/dev/null; then
     echo "    snapshot: $(wc -l <"$PRE_B" | tr -d ' ') formulae, $(wc -l <"$PRE_C" | tr -d ' ') casks already installed"
   fi
   echo "    brew bundle (see Brewfile)"
-  run brew bundle install --file="$DOTFILES/Brewfile" --no-upgrade --verbose
+  # One bad entry (a tap not trusted, a name conflict) must not stop the
+  # linking below: brew bundle still installs everything else it can.
+  if ! run brew bundle install --file="$DOTFILES/Brewfile" --no-upgrade --verbose; then
+    warn "brew bundle: some Brewfile entries failed (see above); linking anyway"
+    warn "fix them, then re-run ./install.sh or ./update.sh"
+  fi
 else
   warn "skipping Brewfile: no brew on PATH"
 fi
