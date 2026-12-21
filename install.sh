@@ -5,7 +5,14 @@ case "${BASH_VERSION:-}:${SHELLOPTS:-}" in :*|*posix*) exec bash "$0" "$@" ;; es
 # Existing links are repointed; real files/dirs in the way are moved to <name>.bak-<timestamp>.
 # Usage: ./install.sh [--dry-run]
 # Each step only acts on what's missing or stale, so re-running is cheap.
-set -euo pipefail
+#
+# No step can stop the run: a failure is reported, named in the summary at the
+# end, and the next step goes ahead. So no set -e (it aborts on the first
+# error) and no set -u (it aborts too, and /bin/bash 3.2 trips it on empty
+# arrays). The ERR trap below catches anything not already handled. Not set -E
+# either: command substitutions would inherit the trap and report expected
+# misses (an unset `defaults read` key, say) as failures.
+set -o pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
@@ -17,9 +24,26 @@ for a in "$@"; do
   esac
 done
 
-say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+SECTION=setup
+FAILED=()  # "section: what failed", for the summary
+say()  { SECTION="$*"; printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*"; }
+fail() { printf '\033[1;31m!!\033[0m  %s\n' "$*"; FAILED+=("$SECTION: $*"); }
 run()  { if ((DRY)); then echo "    [dry-run] $*"; else "$@"; fi; }
+trap 'fail "$BASH_COMMAND (exit $?); continuing"' ERR
+
+# wait_gone <pgrep args...>: wait up to 15s for a process to quit
+wait_gone() {
+  ((DRY)) && return 0
+  local i
+  for ((i = 0; i < 75; i++)); do pgrep "$@" >/dev/null || return 0; sleep 0.2; done
+  warn "still running after 15s: $*; carrying on"
+}
+
+# Git may never stop to ask for a username or password: it would sit there
+# with no visible prompt (output goes through tee). The GitHub sign-in step
+# below asks through gh instead, where a retry is possible.
+export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 
 # --- change log -------------------------------------------------------------
 # Every change made inside $HOME is recorded here so uninstall.sh can put the
@@ -74,7 +98,7 @@ prior_of() {
 # backup <path>: move a real file/dir out of the way
 backup() {
   warn "backing up $1 -> $1.bak-$STAMP"
-  run mv "$1" "$1.bak-$STAMP"
+  run mv "$1" "$1.bak-$STAMP" || { fail "couldn't move $1 aside"; return 1; }
 }
 
 # link <source in repo> <destination>
@@ -86,15 +110,15 @@ link() {
   fi
   local -a P
   IFS="$SEP" read -r -a P <<<"$(prior_of "$dst")"
-  run mkdir -p "$(dirname "$dst")"
+  run mkdir -p "$(dirname "$dst")" || { fail "couldn't create $(dirname "$dst")"; return 0; }
   if [[ -L "$dst" ]]; then
     echo "    fix $dst (was -> ${P[1]:-})"
-    run rm "$dst"
+    run rm "$dst" || { fail "couldn't remove old link $dst"; return 0; }
   elif [[ -e "$dst" ]]; then
-    backup "$dst"
+    backup "$dst" || return 0
   fi
   echo "    new $dst -> $src"
-  run ln -s "$src" "$dst"
+  run ln -s "$src" "$dst" || { fail "couldn't link $dst"; return 0; }
   record link "$dst" "${P[0]:-}" "${P[1]:-}" "${P[2]:-}" "${P[3]:-}" "$src"
 }
 
@@ -253,7 +277,7 @@ print("    recorded %d file change(s); %d package(s) added, %d changed"
          len(versions["added"]["formulae"]) + len(versions["added"]["casks"]),
          len(versions["changed"]["formulae"]) + len(versions["changed"]["casks"])))
 print("    manifest: %s" % path)
-'
+' || fail "couldn't write $MANIFEST; uninstall.sh won't know about this run's changes"
   rm -f "$vfile" "$bfile" "$cfile" "$PRE_B" "$PRE_C" "$BINS" "$DEPS"
   echo "    log: $LOG"
 }
@@ -283,8 +307,7 @@ if command -v brew >/dev/null; then
   # One bad entry (a tap not trusted, a name conflict) must not stop the
   # linking below: brew bundle still installs everything else it can.
   if ! run brew bundle install --file="$DOTFILES/Brewfile" --no-upgrade --verbose; then
-    warn "brew bundle: some Brewfile entries failed (see above); linking anyway"
-    warn "fix them, then re-run ./install.sh or ./update.sh"
+    fail "some Brewfile entries failed (see above); fix them, then re-run ./install.sh or ./update.sh"
   fi
 else
   warn "skipping Brewfile: no brew on PATH"
@@ -302,16 +325,54 @@ if command -v rustup >/dev/null; then
     echo "    ok  stable toolchain"
   else
     echo "    rustup default stable"
-    run rustup default stable || warn "rust toolchain install failed; run: rustup default stable"
+    run rustup default stable || fail "rust toolchain install failed; run: rustup default stable"
   fi
 else
   warn "rustup missing: run brew bundle (Brewfile), then re-run"
 fi
 
+# --- github sign-in ---------------------------------------------------------
+# gh extensions, cli-tools and mp3book all come from GitHub, and mp3book's repo
+# is private. Sign in through gh (browser flow), with a retry if it doesn't
+# take; turning the retry down skips only the steps that need GitHub.
+say "github sign-in"
+GH_OK=0
+if ! command -v gh >/dev/null; then
+  fail "gh missing (brew bundle didn't install it); GitHub steps may fail"
+elif gh auth status --hostname github.com >/dev/null 2>&1; then
+  echo "    ok  signed in"; GH_OK=1
+elif ((DRY)); then
+  echo "    [dry-run] gh auth login"
+elif ! (: </dev/tty) 2>/dev/null; then
+  fail "not signed in to GitHub and no terminal to ask on; run gh auth login, then re-run"
+else
+  while :; do
+    # straight to the terminal: gh won't prompt into the pipe to tee
+    gh auth login --hostname github.com --git-protocol https --web </dev/tty >/dev/tty 2>&1 || true
+    if gh auth status --hostname github.com >/dev/null 2>&1; then
+      echo "    signed in"; GH_OK=1; break
+    fi
+    # to the terminal too, so it lands before the question, not after it via tee
+    printf "    GitHub sign-in didn't complete. Try again? [Y/n] " >/dev/tty
+    read -r answer </dev/tty || answer=n
+    case "$answer" in [Nn]*) break ;; esac
+  done
+  ((GH_OK)) || fail "not signed in to GitHub; skipped what needs it. Run gh auth login, then re-run"
+fi
+# Let git (and uv, which runs git for mp3book) use gh's login for github.com
+# for this run only. Set through the environment, so ~/.gitconfig is untouched.
+if ((GH_OK)); then
+  export GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0='credential.https://github.com.helper' \
+    GIT_CONFIG_VALUE_0='!gh auth git-credential'
+fi
+
 # --- gh extensions (gh itself is in the Brewfile) ---------------------------
 say "gh extensions"
 GH_EXTENSIONS=(dlvhdr/gh-dash dlvhdr/gh-enhance)
-if command -v gh >/dev/null; then
+if ((!GH_OK && !DRY)); then
+  warn "skipped: not signed in to GitHub"
+elif command -v gh >/dev/null; then
   # gh exits 4 when it isn't logged in; treat that as "none installed", not fatal
   installed="$(gh extension list 2>/dev/null | cut -f2 || true)"
   for ext in "${GH_EXTENSIONS[@]}"; do
@@ -319,7 +380,7 @@ if command -v gh >/dev/null; then
       echo "    ok  $ext"
     else
       echo "    gh extension install $ext"
-      run gh extension install "$ext" || warn "$ext install failed (gh auth login, then re-run)"
+      run gh extension install "$ext" || fail "$ext install failed"
     fi
   done
 else
@@ -341,12 +402,13 @@ say cli-tools
 CLI_TOOLS_REPO="https://github.com/malikwashington/cli-tools.git"
 if [[ -d "$CLI_TOOLS/.git" ]]; then
   echo "    pull $CLI_TOOLS"
-  run git -C "$CLI_TOOLS" pull --ff-only || warn "pull failed; leaving the checkout as-is"
+  run git -C "$CLI_TOOLS" pull --ff-only || fail "pull failed; leaving the checkout as-is"
 elif [[ -e "$CLI_TOOLS" ]]; then
   warn "$CLI_TOOLS exists but isn't a git checkout; skipping"
 else
   echo "    clone $CLI_TOOLS_REPO"
-  run git clone "$CLI_TOOLS_REPO" "$CLI_TOOLS"
+  run git clone "$CLI_TOOLS_REPO" "$CLI_TOOLS" \
+    || fail "clone failed (signed in to GitHub?); skipping the builds"
 fi
 # Each tool is its own crate/module. Build whatever is there by whichever
 # toolchain it needs — go and rust now, more later. Both install into
@@ -357,6 +419,8 @@ fi
 # regrouping later.
 if ((DRY)); then
   echo "    [dry-run] build each module/crate under $CLI_TOOLS"
+elif [[ ! -d "$CLI_TOOLS" ]]; then
+  :  # clone failed, reported above
 else
   BINS="$(mktemp)"
   built=0; failed=0
@@ -366,7 +430,7 @@ else
     name="${d#"$CLI_TOOLS"/}"
     if [[ -f "$d/go.mod" ]]; then
       if ! command -v go >/dev/null; then
-        warn "$name needs go: run brew bundle (Brewfile), then re-run"; failed=$((failed+1)); continue
+        fail "$name needs go: run brew bundle (Brewfile), then re-run"; failed=$((failed+1)); continue
       fi
       # ask go where the binary lands rather than guessing from the directory
       target="$(cd "$d" && go list -f '{{.Target}}' . 2>/dev/null || true)"
@@ -375,12 +439,12 @@ else
         [[ -n "$target" ]] && echo "$target" >> "$BINS"
         built=$((built+1))
       else
-        warn "$name failed to build; run: cd $d && go install ."
+        fail "$name failed to build; run: cd $d && go install ."
         failed=$((failed+1))
       fi
     elif [[ -f "$d/Cargo.toml" ]]; then
       if ! command -v cargo >/dev/null; then
-        warn "$name needs cargo: brew install rustup && rustup default stable, then re-run"; failed=$((failed+1)); continue
+        fail "$name needs cargo: brew install rustup && rustup default stable, then re-run"; failed=$((failed+1)); continue
       fi
       if (cd "$d" && cargo install --path . --quiet) 2>/dev/null; then
         echo "    built $name (rust)"
@@ -389,7 +453,7 @@ else
         echo "${CARGO_HOME:-$HOME/.cargo}/bin/${pkg:-$name}" >> "$BINS"
         built=$((built+1))
       else
-        warn "$name failed to build; run: cd $d && cargo install --path ."
+        fail "$name failed to build; run: cd $d && cargo install --path ."
         failed=$((failed+1))
       fi
     fi
@@ -421,12 +485,12 @@ fi
 if [[ -f "$DOTFILES/.gitmodules" ]]; then
   echo "    fetching submodules"
   GIT_TERMINAL_PROMPT=0 run git -C "$DOTFILES" submodule update --init --recursive --quiet \
-    || warn "couldn't fetch submodules; run ./update.sh to retry"
+    || fail "couldn't fetch submodules; run ./update.sh to retry"
 fi
 link vim "$HOME/.vim"
 if command -v vim >/dev/null; then
   echo "    installing plugins"
-  run vim -N -u "$DOTFILES/vim/vimrc" -i NONE -es -c 'PlugInstall --sync' -c 'PlugClean!' -c 'qa!' </dev/null >/dev/null 2>&1 || warn "PlugInstall failed; open vim to retry"
+  run vim -N -u "$DOTFILES/vim/vimrc" -i NONE -es -c 'PlugInstall --sync' -c 'PlugClean!' -c 'qa!' </dev/null >/dev/null 2>&1 || fail "PlugInstall failed; open vim to retry"
 fi
 
 # --- git (delta is the pager; Brewfile installs it) -------------------------
@@ -464,7 +528,7 @@ link yazi/yazi.toml    "$HOME/.config/yazi/yazi.toml"
 link yazi/keymap.toml  "$HOME/.config/yazi/keymap.toml"
 if command -v ya >/dev/null; then
   echo "    ya pkg install"
-  run ya pkg install >/dev/null || warn "ya pkg install failed"
+  run ya pkg install >/dev/null || fail "ya pkg install failed"
 else
   warn "yazi not installed: brew install yazi, then re-run"
 fi
@@ -503,7 +567,7 @@ if [[ -d /Applications/BetterCmdTab.app ]]; then
     pgrep -f BetterCmdTab.app >/dev/null && bct_running=1
     # it rewrites its preferences on quit, so write them while it's closed
     ((bct_running)) && run osascript -e "quit app id \"$BCT_ID\""
-    ((DRY)) || while pgrep -f BetterCmdTab.app >/dev/null; do sleep 0.2; done
+    wait_gone -f BetterCmdTab.app
     for spec in "${bct_stale[@]}"; do
       read -r key type value <<<"$spec"
       [[ $type == bool ]] && { ((value)) && value=true || value=false; }
@@ -529,7 +593,7 @@ else
     alfred_running=1
     echo "    quitting Alfred"
     run osascript -e 'quit app id "com.runningwithcrayons.Alfred"'
-    ((DRY)) || while pgrep -x Alfred >/dev/null; do sleep 0.2; done
+    wait_gone -x Alfred
   fi
   # keep this Mac's local settings (hotkey etc.): Alfred stores them per machine id
   if [[ -d "$ALFRED_PREFS/preferences/local" && ! -L "$ALFRED_PREFS" ]]; then
@@ -549,7 +613,7 @@ MP3BOOK_REPO="git+https://github.com/malikwashington/mp3book"
 if ! command -v mp3book >/dev/null; then
   if command -v uv >/dev/null; then
     echo "    uv tool install mp3book"
-    run uv tool install "$MP3BOOK_REPO" || warn "mp3book install failed (gh auth login, or a read-only token?)"
+    run uv tool install "$MP3BOOK_REPO" || fail "mp3book install failed (signed in to GitHub?)"
   else
     warn "mp3book missing: uv tool install $MP3BOOK_REPO"
   fi
@@ -633,10 +697,19 @@ say record
 write_manifest
 
 say done
+trap - ERR
 ((DRY)) && echo "    (dry run: nothing changed)"
+if ((${#FAILED[@]})); then
+  warn "${#FAILED[@]} problem(s); everything else finished. Fix these, then re-run:"
+  printf '      - %s\n' "${FAILED[@]}"
+else
+  echo "    everything finished"
+fi
 cat <<'EOF'
     If Karabiner or Alfred can't read their settings, grant them access in
     System Settings > Privacy & Security > Files and Folders (this repo is in
     ~/Documents). Mouseless Messenger needs Full Disk Access for Alfred
     instead — it reads the Messages database directly.
 EOF
+[[ -n "$LOG" ]] && echo "    log: $LOG"
+((${#FAILED[@]} == 0))
