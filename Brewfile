@@ -66,12 +66,14 @@ brew "blueutil"                     # BlueScope: Bluetooth on/off/connect from t
 # Dash (the Dash workflow) comes from Setapp; install.sh checks it's there.
 
 # ---------- taps ----------
+# Homebrew 7 ignores third-party taps until they're trusted. Only neru is
+# trusted (trusted: true on its cask line), not everything the tap might add.
 tap "y3owk1n/tap"                   # neru
 
 # ---------- apps ----------
 cask "karabiner-elements"           # key remaps (config: karabiner/); grant its permissions on first launch
 cask "alfred"                       # launcher (prefs: alfred/)
-cask "y3owk1n/tap/neru"             # keyboard-driven mouse: Cmd+Shift+Space hints, Cmd+Shift+G grid (config: neru/)
+cask "y3owk1n/tap/neru", trusted: true # keyboard-driven mouse: Cmd+Shift+Space hints, Cmd+Shift+G grid (config: neru/)
 cask "ghostty"                      # terminal (GPU-accelerated)
 cask "bettercmdtab@beta"            # Cmd+Tab replacement (beta channel): stays open after Cmd is released, hjkl to move
 cask "1password-cli"                # op — bin/sheet reads its creds from 1Password
