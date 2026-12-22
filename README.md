@@ -27,6 +27,11 @@ path, so adding a tool needs no change here. Go builds land in `$GOPATH/bin`, Ru
 in `$CARGO_HOME/bin`, both already on `PATH`. A tool that fails to build is
 reported and skipped rather than stopping the install.
 
+[Mighty Mitts LR](https://github.com/malikwashington/Mighty-Mitts) shows the battery level of each
+half of the Charybdis in the menu bar. It's cloned to `~/Documents/mighty-mitts-lr`, built there and
+copied to `/Applications`. Allow Bluetooth when it asks. `uninstall.sh` removes the app if `install.sh`
+added it, and leaves the checkout.
+
 ## Updating
 
 ```sh

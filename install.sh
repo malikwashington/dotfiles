@@ -67,12 +67,13 @@ else
 fi
 
 # record <action> <path> <type> <detail> <sha256> <mode> <our-target>
-#   action   link | copy | remove | backup
+#   action   link | copy | app | remove | backup
 #   type     absent | symlink | file | dir
 #   detail   the old symlink target, or the .bak path we moved it to
 #   sha256   checksum of the displaced file, so a restore can be verified
 #   mode     its permission bits
 #   target   what we put there, so uninstall can tell ours from yours
+#            (for an app, its bundle identifier)
 # Fields are separated by \x1f, not tab: tab counts as IFS whitespace, so bash
 # collapses runs of it and a record with an empty middle field would shift left.
 SEP=$'\x1f'
@@ -582,6 +583,46 @@ if [[ -d /Applications/BetterCmdTab.app ]]; then
   fi
 else
   warn "BetterCmdTab not installed: run brew bundle (Brewfile), then re-run"
+fi
+
+# --- mighty mitts (menu bar battery levels for each half of the Charybdis) ---
+# My fork, built here: there is no signed release to download. The app carries
+# the commit it was built from, so it's only replaced when its source changes;
+# macOS asks for Bluetooth permission again after each rebuild.
+say "mighty mitts"
+MITTS="$HOME/Documents/mighty-mitts-lr"
+MITTS_REPO="https://github.com/malikwashington/Mighty-Mitts.git"
+MITTS_APP="/Applications/Mighty Mitts LR.app"
+if [[ -d "$MITTS/.git" ]]; then
+  echo "    pull $MITTS"
+  run git -C "$MITTS" pull --ff-only --quiet || fail "pull failed; using the checkout as-is"
+elif [[ -e "$MITTS" ]]; then
+  warn "$MITTS exists but isn't a git checkout; skipping"
+else
+  echo "    clone $MITTS_REPO"
+  run git clone --quiet "$MITTS_REPO" "$MITTS" || fail "clone failed"
+fi
+if [[ -d "$MITTS/.git" ]]; then
+  mitts_want="$(git -C "$MITTS" log -1 --format=%H -- "Mighty Mitts" build.sh)"
+  mitts_have="$(plutil -extract SourceCommit raw "$MITTS_APP/Contents/Info.plist" 2>/dev/null || true)"
+  if [[ -n "$mitts_want" && "$mitts_have" == "$mitts_want" ]]; then
+    echo "    ok  $MITTS_APP"
+  elif ((DRY)); then
+    echo "    [dry-run] build and install $MITTS_APP"
+  elif ! "$MITTS/build.sh"; then
+    fail "build failed; run: $MITTS/build.sh"
+  else
+    mitts_new=1; [[ -e "$MITTS_APP" ]] && mitts_new=0
+    pkill -f "$MITTS_APP/Contents/MacOS/" || true
+    wait_gone -f "$MITTS_APP/Contents/MacOS/"
+    if rm -rf "$MITTS_APP" && ditto "$MITTS/build/Mighty Mitts LR.app" "$MITTS_APP"; then
+      echo "    new $MITTS_APP (allow Bluetooth when it asks)"
+      ((mitts_new)) && record app "$MITTS_APP" absent "" "" "" "local.mighty-mitts-lr"
+      open "$MITTS_APP" || fail "couldn't open $MITTS_APP"
+    else
+      fail "couldn't install $MITTS_APP"
+    fi
+  fi
 fi
 
 # --- alfred ----------------------------------------------------------------

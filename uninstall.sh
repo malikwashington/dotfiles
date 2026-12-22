@@ -97,6 +97,17 @@ while IFS=$'\x1f' read -r action path ptype detail sha target; do
         run mv "$path" "$path.uninstall-$STAMP"
       fi
     fi
+  elif [[ "$action" == "app" ]]; then
+    # built and installed by install.sh; its source checkout is left alone
+    if [[ -d "$path" ]]; then
+      if [[ "$(plutil -extract CFBundleIdentifier raw "$path/Contents/Info.plist" 2>/dev/null)" == "$target" ]]; then
+        run pkill -f "$path/Contents/MacOS/" || true
+        run rm -rf "$path"
+      else
+        warn "skip $path — not the app install.sh put there"
+        skipped=$((skipped + 1)); continue
+      fi
+    fi
   fi
   # a remove/backup record created nothing, so there is nothing to take away
 
